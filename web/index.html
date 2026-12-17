@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Intel® PROSet/Wireless WiFi Connection Utility (Legacy Bridge)</title>
+<style>
+  body { font-family: Tahoma, "Segoe UI", sans-serif; background: #d4d0c8; margin: 0; padding: 16px; color: #000; font-size: 12px; }
+  .window { max-width: 960px; margin: 0 auto; background: #ece9d8; border: 2px solid #0054e3; box-shadow: 3px 3px 8px rgba(0,0,0,0.3); }
+  .titlebar { background: linear-gradient(90deg, #0058e6 0%, #2782ff 100%); color: #fff; font-weight: bold; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; }
+  .banner { background: linear-gradient(180deg, #1b4f9c 0%, #0d2c5e 100%); color: #fff; padding: 12px 16px; border-bottom: 2px solid #f39c12; display: flex; justify-content: space-between; align-items: center; }
+  .banner h1 { margin: 0; font-size: 16px; letter-spacing: 0.5px; }
+  .banner span { font-size: 11px; color: #b8d4ff; }
+  .tabs { display: flex; background: #dcd8c8; border-bottom: 1px solid #808080; padding: 4px 8px 0; gap: 4px; }
+  .tab { padding: 6px 14px; background: #e8e5d8; border: 1px solid #808080; border-bottom: none; cursor: pointer; border-radius: 3px 3px 0 0; }
+  .tab.active { background: #fff; font-weight: bold; border-bottom: 1px solid #fff; margin-bottom: -1px; color: #003399; }
+  .panel { display: none; padding: 14px; background: #fff; min-height: 360px; }
+  .panel.active { display: block; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .box { border: 1px solid #999; background: #f8f8f5; padding: 10px; }
+  .box h3 { margin: 0 0 8px; font-size: 12px; color: #003399; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: #e0dfe3; text-align: left; padding: 5px; border: 1px solid #aaa; }
+  td { padding: 5px; border: 1px solid #ccc; }
+  .bar-wrap { width: 80px; background: #ddd; height: 10px; border: 1px solid #888; display: inline-block; }
+  .bar-fill { height: 100%; background: #2ecc71; }
+  pre { background: #111; color: #0f0; padding: 8px; font-size: 11px; max-height: 180px; overflow: auto; margin: 0; }
+  .btn { background: #ece9d8; border: 1px solid #003c74; padding: 4px 10px; cursor: pointer; font-family: Tahoma; font-size: 11px; }
+  .btn:hover { background: #dce8fc; }
+  .filter-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .filter-row input { flex: 1; font-family: Consolas, monospace; font-size: 11px; padding: 4px; border: 1px solid #7f9db9; }
+  .statusbar { background: #ece9d8; border-top: 1px solid #999; padding: 4px 10px; display: flex; justify-content: space-between; font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span>Intel® PROSet/Wireless WiFi Connection Utility — EOL Adapter &amp; mIRC Bridge</span>
+    <span id="clock">Ready</span>
+  </div>
+  <div class="banner">
+    <div>
+      <h1>Intel® Dual Band Wireless-AC 3160</h1>
+      <span id="adapter-sub">Driver Target: 18.33.17.1 (PROSet 21.10.1) | 1x1 802.11ac Max 433 Mbps</span>
+    </div>
+    <div>
+      <button class="btn" onclick="refreshWifi()">Refresh Scan</button>
+      <button class="btn" onclick="launchWireshark()">Launch Wireshark Filter</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('networks', this)">WiFi Networks</div>
+    <div class="tab" onclick="switchTab('diagnostics', this)">Adapter &amp; Driver Diagnostics</div>
+    <div class="tab" onclick="switchTab('wireshark', this)">Wireshark / tshark Filters</div>
+    <div class="tab" onclick="switchTab('mirc', this)">mIRC Modules (05–14+)</div>
+  </div>
+
+  <div id="networks" class="panel active">
+    <table>
+      <thead>
+        <tr><th>SSID</th><th>BSSID (MAC)</th><th>Signal</th><th>Channel</th><th>Radio / Mode</th><th>Auth</th></tr>
+      </thead>
+      <tbody id="net-body">
+        <tr><td colspan="6">Click "Refresh Scan" or start proset-bridge.ps1...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div id="diagnostics" class="panel">
+    <div class="grid">
+      <div class="box">
+        <h3>Active Interface State (netsh wlan show interfaces)</h3>
+        <pre id="iface-raw">Waiting for bridge...</pre>
+      </div>
+      <div class="box">
+        <h3>Driver &amp; Radio Capabilities (netsh wlan show drivers)</h3>
+        <pre id="drv-raw">Waiting for bridge...</pre>
+      </div>
+    </div>
+  </div>
+
+  <div id="wireshark" class="panel">
+    <div class="box" style="margin-bottom:10px;">
+      <h3>Clean Capture Filter (Set before capture to drop non-beacon traffic)</h3>
+      <div class="filter-row">
+        <input id="cap-filter" readonly value="type mgt subtype beacon or type mgt subtype probe-req or type mgt subtype probe-resp">
+        <button class="btn" onclick="copyText('cap-filter')">Copy</button>
+      </div>
+      <h3>Display Filter: Isolate 802.11n (Tag 45) / ac (Tag 191) / Wi-Fi 6 ax (Tag 255) Beacons</h3>
+      <div class="filter-row">
+        <input id="disp-filter" readonly value="wlan.fc.type_subtype == 0x08 && (wlan.tag.number == 45 || wlan.tag.number == 191 || wlan.tag.number == 255)">
+        <button class="btn" onclick="copyText('disp-filter')">Copy</button>
+      </div>
+      <h3>tshark CLI One-Liner (Live Beacon &amp; Channel Width Sniff)</h3>
+      <div class="filter-row">
+        <input id="tshark-cmd" readonly value='tshark -i "Wi-Fi" -Y "wlan.fc.type_subtype == 0x08" -T fields -e wlan.ssid -e wlan.bssid -e wlan_radio.channel'>
+        <button class="btn" onclick="copyText('tshark-cmd')">Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mirc" class="panel">
+    <div class="box">
+      <h3>mIRC Bridge Feed (Modules 05–12 / 14+)</h3>
+      <div class="filter-row">
+        <input id="mirc-cmd" placeholder="Send test event to bridge log (e.g. MODULE_05 READY)...">
+        <button class="btn" onclick="sendMirc()">Send to Bridge</button>
+      </div>
+      <pre id="mirc-raw">No mIRC events logged yet. Load mirc/bridge-client.mrc in mIRC.</pre>
+    </div>
+  </div>
+
+  <div class="statusbar">
+    <span id="status-msg">Bridge: http://localhost:8080</span>
+    <span>AC 3160 + VM Hub 5 Edition</span>
+  </div>
+</div>
+
+<script>
+function switchTab(id, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById(id).classList.add('active');
+}
+
+function copyText(id) {
+  const el = document.getElementById(id);
+  el.select();
+  navigator.clipboard.writeText(el.value);
+  document.getElementById('status-msg').textContent = 'Copied filter to clipboard!';
+}
+
+function parseNetworks(raw) {
+  const rows = [];
+  const blocks = raw.split(/\nSSID \d+ : /);
+  for (let i = 1; i < blocks.length; i++) {
+    const lines = blocks[i].split('\n');
+    const ssid = lines[0].trim() || '(Hidden SSID)';
+    const auth = (blocks[i].match(/Authentication\s*:\s*(.+)/) || [])[1] || '-';
+    const bssid = (blocks[i].match(/BSSID 1\s*:\s*(.+)/) || [])[1] || '-';
+    const signal = (blocks[i].match(/Signal\s*:\s*(\d+%)/) || [])[1] || '0%';
+    const radio = (blocks[i].match(/Radio type\s*:\s*(.+)/) || [])[1] || '-';
+    const chan = (blocks[i].match(/Channel\s*:\s*(\d+)/) || [])[1] || '-';
+    rows.push({ ssid, bssid: bssid.trim(), signal, radio: radio.trim(), chan, auth: auth.trim() });
+  }
+  return rows;
+}
+
+async function refreshWifi() {
+  try {
+    const res = await fetch('http://localhost:8080/api/wifi');
+    const data = await res.json();
+    document.getElementById('iface-raw').textContent = data.interfaces;
+    document.getElementById('drv-raw').textContent = data.drivers;
+    document.getElementById('mirc-raw').textContent = data.mirc_feed || 'No events yet.';
+    const nets = parseNetworks(data.networks);
+    const tbody = document.getElementById('net-body');
+    tbody.innerHTML = nets.map(n => `
+      <tr>
+        <td><b>${n.ssid}</b></td>
+        <td>${n.bssid}</td>
+        <td><div class="bar-wrap"><div class="bar-fill" style="width:${n.signal}"></div></div> ${n.signal}</td>
+        <td>${n.chan}</td>
+        <td>${n.radio}</td>
+        <td>${n.auth}</td>
+      </tr>`).join('') || '<tr><td colspan="6">No networks parsed.</td></tr>';
+    document.getElementById('status-msg').textContent = 'Last scan: ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    document.getElementById('status-msg').textContent = 'Bridge offline — run bridge/proset-bridge.ps1';
+  }
+}
+
+async function launchWireshark() {
+  const res = await fetch('http://localhost:8080/api/wireshark');
+  const data = await res.json();
+  document.getElementById('status-msg').textContent = data.status === 'launched'
+    ? 'Wireshark launched with 802.11 Beacon filter!'
+    : data.message;
+}
+
+async function sendMirc() {
+  const val = document.getElementById('mirc-cmd').value;
+  if (!val) return;
+  await fetch('http://localhost:8080/api/mirc', { method: 'POST', body: val });
+  document.getElementById('mirc-cmd').value = '';
+  refreshWifi();
+}
+
+refreshWifi();
+setInterval(refreshWifi, 5000);
+</script>
+</body>
+</html>
