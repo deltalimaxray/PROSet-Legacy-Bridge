@@ -1,6 +1,6 @@
 #
 #  copyright © Google A.I.
-#
+# Python HTTP/WLAN
 #  also with thanks, please 'keep' distance - do not entangle.. 
 #
 import subprocess
