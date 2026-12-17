@@ -9,7 +9,7 @@ and are looking for the answer to an End-of-Life product!
 these are what' you'll need! 
 
 WiFi_21.10.1_PROSet64_Win10.exe | 181 MB (190,189,568 bytes) 
-
+ or 
 Wireless_19.70.0_PROSet32_Win7.exe | 77.6 MB (81,420,288 bytes)
 
 copyright © of their respective original owners/coders! 
