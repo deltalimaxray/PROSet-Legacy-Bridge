@@ -1,6 +1,6 @@
 #
 #  copyright © Google A.I.
-# Python Windows PowerShell HTTP/WLAN
+# Windows PowerShell HTTP/WLAN
 #  also with thanks, please 'keep' distance - do not entangle.. 
 #
 $listener = New-Object System.Net.HttpListener
